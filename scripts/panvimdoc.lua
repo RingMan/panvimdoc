@@ -77,7 +77,7 @@ local IGNORE_RAWBLOCKS = true
 local DOC_MAPPING = true
 local DOC_MAPPING_PROJECT = true
 local DATE = nil
-local TITLE_DATE_PATTERN = "%Y %B %d"
+local TITLE_DATE_PATTERN = "%Y %m %d"
 
 local CURRENT_HEADER = nil
 local SOFTBREAK_TO_HARDBREAK = "space"
@@ -101,7 +101,8 @@ local function renderTitle()
   local vim_doc_title = PROJECT .. ".txt"
   local vim_doc_title_tag = "*" .. vim_doc_title .. "*"
   local project_description = DESCRIPTION or ""
-  if empty(project_description) then
+  local m = project_description
+  if empty(m) then
     local vim_version = VIMVERSION
     if empty(vim_version) then
       vim_version = osExecute("nvim --version"):gmatch("([^\n]*)\n?")()
@@ -118,17 +119,18 @@ local function renderTitle()
     elseif vim_version == "vim" then
       vim_version = osExecute("vim --version"):gmatch("([^\n]*)\n?")()
     end
-
-    local date = DATE
-    if date == nil then
-      date = os.date(TITLE_DATE_PATTERN)
-    end
-    local m = "For " .. vim_version
-    local r = "Last change: " .. date
-    local n = math.max(0, 78 - #vim_doc_title_tag - #m - #r)
-    local s = string.rep(" ", math.floor(n / 2))
-    project_description = s .. m .. s .. r
+    m = "For " .. vim_version
   end
+
+  local date = DATE
+  if date == nil then
+    date = os.date(TITLE_DATE_PATTERN)
+  end
+  local r = "" .. date
+  local n = math.max(0, 78 - #vim_doc_title_tag - #m - #r)
+  local s = string.rep(" ", math.floor(n / 2))
+  project_description = s .. m .. s .. r
+
   local padding_len = math.max(0, 78 - #vim_doc_title_tag - #project_description)
   add(vim_doc_title_tag .. string.rep(" ", padding_len) .. project_description)
   add("")
@@ -152,8 +154,8 @@ local function renderToc()
         local padding = string.rep(" ", 78 - #item - #link)
         add(item .. padding .. link)
       elseif level == 2 then
-        local padding = string.rep(" ", 74 - #item - #link)
-        add("  - " .. item .. padding .. link)
+        local padding = string.rep(" ", 73 - #item - #link)
+        add("   • " .. item .. padding .. link)
       end
     end
     add("")
@@ -190,6 +192,34 @@ local function renderFooter()
 vim:tw=78:ts=8:noet:ft=help:norl:]]
 end
 
+local function dmk()
+  local s = [[This is a really long thing that takes up more than
+    seventy or eighty characters and spans possibly multiple
+    lines because it just keeps going and
+    going and going without ever stopping to take a single solitary breath of fresh air.]]
+  local d = layout.literal(s):render()
+  local left = layout.literal("left aligned\nalso to the left"):lblock(50)
+  local right = layout
+    .literal([[right align this
+  make this right too
+  write this to the right
+  two writes might make it wrong]])
+    :rblock(50)
+  local center = layout
+    .literal([[please center this
+  and also this
+  and this too please
+  if you don't mind]])
+    :cblock(50)
+  local hang = layout
+    .literal([[i'm hanging out with my
+  neighboring lines in this really
+  cool place in the body of this file
+  and I hope you like it]])
+    :hang(4, "My Prefix:")
+  return layout.concat({ left, center, right, hang, d }, "\n")
+end
+
 Writer.Pandoc = function(doc, opts)
   PROJECT = doc.meta.project
   TREESITTER = doc.meta.treesitter
@@ -208,7 +238,7 @@ Writer.Pandoc = function(doc, opts)
   local toc = renderToc()
   local title = renderTitle()
   local footer = renderFooter()
-  return { title, layout.blankline, toc, d, notes, layout.blankline, footer }
+  return { title, layout.blankline, toc, d .. dmk(), notes, layout.blankline, footer }
 end
 
 Writer.Block.Header = function(el)
@@ -230,7 +260,7 @@ Writer.Block.Header = function(el)
     return "\n" .. s .. "\n\n"
   end
   if lev == 2 then
-    left = string.upper(s)
+    left = s
     right = string.lower(string.gsub(s, "%s", "-"))
     if DEDUP_SUBHEADINGS and CURRENT_HEADER then
       right_link = string.format("|%s-%s-%s|", PROJECT, CURRENT_HEADER, right)
@@ -242,10 +272,11 @@ Writer.Block.Header = function(el)
     padding = string.rep(" ", 78 - #left - #right)
     table.insert(toc, { 2, s, right_link })
     s = string.format("%s%s%s", left, padding, right)
+    s = string.rep("-", 78) .. "\n" .. s
     return "\n" .. s .. "\n\n"
   end
   if lev == 3 then
-    left = string.upper(s)
+    left = s
     return "\n" .. left .. " ~" .. "\n\n"
   end
   if lev == 4 then
@@ -322,7 +353,7 @@ end
 Writer.Block.BulletList = function(items)
   local buffer = {}
   items.content:map(function(item)
-    table.insert(buffer, indent(blocks(item, "\n"), "- ", "    "))
+    table.insert(buffer, indent(blocks(item, "\n"), "• ", "  "))
   end)
   return table.concat(buffer, "\n") .. "\n\n"
 end
@@ -379,16 +410,16 @@ Writer.Block.DefinitionList = function(el)
       )
     end
     add(string.rep(" ", 78 - #right - 2) .. right)
-    add("\n")
+    -- add("\n")
     for s in str:gmatch("[^\r\n]+") do
       if i == 1 then
-        add(k .. string.rep(" ", 78 - 40 + 1 - #k) .. s)
+        add(k .. string.rep(" ", 78 - 55 + 1 - #k) .. s)
       else
-        add(string.rep(" ", 78 - 40 + 1) .. s)
+        add(string.rep(" ", 78 - 55 + 1) .. s)
       end
       i = i + 1
     end
-    add("\n")
+    add("")
   end)
   return "\n" .. table.concat(buffer, "\n") .. "\n\n"
 end
